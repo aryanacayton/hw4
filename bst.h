@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include <stdexcept>
+
 /**
  * A templated class for a Node in a search tree.
  * The getters for parent/left/right are virtual so
@@ -248,6 +250,15 @@ protected:
 
     // Add helper functions here
 
+    static Node<Key, Value>* successor(Node<Key, Value>* current);
+
+    static Node<Key, Value>* neighbor(Node<Key, Value>* current, bool next);
+
+    void clearSubtree(Node<Key, Value>* node);
+
+    int balancedHeight(Node<Key, Value>* node) const;
+
+
 
 protected:
     Node<Key, Value>* root_;
@@ -267,6 +278,7 @@ template<class Key, class Value>
 BinarySearchTree<Key, Value>::iterator::iterator(Node<Key,Value> *ptr)
 {
     // TODO
+    current_ = ptr;
 }
 
 /**
@@ -276,7 +288,7 @@ template<class Key, class Value>
 BinarySearchTree<Key, Value>::iterator::iterator() 
 {
     // TODO
-
+    current_ = nullptr; 
 }
 
 /**
@@ -309,6 +321,12 @@ BinarySearchTree<Key, Value>::iterator::operator==(
     const BinarySearchTree<Key, Value>::iterator& rhs) const
 {
     // TODO
+    if (current_ == rhs.current_)
+    {
+      return true; 
+    }
+
+    return false;
 }
 
 /**
@@ -321,6 +339,7 @@ BinarySearchTree<Key, Value>::iterator::operator!=(
     const BinarySearchTree<Key, Value>::iterator& rhs) const
 {
     // TODO
+    return current_ != rhs.current_;
 
 }
 
@@ -333,7 +352,8 @@ typename BinarySearchTree<Key, Value>::iterator&
 BinarySearchTree<Key, Value>::iterator::operator++()
 {
     // TODO
-
+    current_ = BinarySearchTree<Key, Value>::successor(current_);
+    return *this;
 }
 
 
@@ -363,7 +383,7 @@ template<typename Key, typename Value>
 BinarySearchTree<Key, Value>::~BinarySearchTree()
 {
     // TODO
-
+    clear(); 
 }
 
 /**
@@ -446,17 +466,50 @@ template<class Key, class Value>
 void BinarySearchTree<Key, Value>::insert(const std::pair<const Key, Value> &keyValuePair)
 {
     // TODO
+    Node<Key, Value>* parent = nullptr;
+    Node<Key, Value>* curr = root_;
 
-    //base case: if empty --> create root
-    if ()
+    while (curr)
     {
+      parent = curr;
 
+      //smaller to the left 
+      if (keyValuePair.first < curr->getKey())
+      {
+        curr = curr->getLeft();
+      }
+
+      //bigger to the right 
+      else if (curr->getKey() < keyValuePair.first)
+      {
+        curr = curr->getRight();
+      }
+
+      else 
+      {
+        curr->setValue(keyValuePair.second);
+        return;
+      }
     }
 
+    Node<Key, Value>* node = new Node<Key, Value>(keyValuePair.first, keyValuePair.second, parent);
+
+    //base case: if empty --> create root
+    if (!parent)
+    {
+      root_ = node; 
+    }
 
     //if key already exists
+    else if (node->getKey() < parent->getKey())
+    {
+      parent->setLeft(node);
+    }
 
-
+    else
+    {
+      parent->setRight(node);
+    }
 }
 
 
@@ -469,8 +522,55 @@ template<typename Key, typename Value>
 void BinarySearchTree<Key, Value>::remove(const Key& key)
 {
     // TODO
-}
+    Node<Key, Value>* node = internalFind(key);
+    
+    if(!node)
+    {
+      return;
+    }
 
+    if (node->getLeft() && node->getRight())
+    {
+      nodeSwap(node, predecessor(node));
+    }
+
+    Node<Key, Value>* child;
+
+    if (node->getLeft() != nullptr)
+    {
+      child = node->getLeft();
+    }
+
+    else
+    {
+      child = node->getRight();
+    }
+
+    Node<Key, Value>* parent = node->getParent();
+
+    if (child)
+    {
+      child->setParent(parent);
+    }
+
+    if(!parent)
+    {
+      root_ = child;
+    }
+
+    else if (parent->getLeft() == node)
+    {
+      parent->setLeft(child);
+    }
+
+    else 
+    {
+      parent->setRight(child);
+    }
+    
+    delete node; 
+
+}
 
 
 template<class Key, class Value>
@@ -478,6 +578,7 @@ Node<Key, Value>*
 BinarySearchTree<Key, Value>::predecessor(Node<Key, Value>* current)
 {
     // TODO
+    return neighbor(current, false);
 }
 
 
@@ -489,6 +590,8 @@ template<typename Key, typename Value>
 void BinarySearchTree<Key, Value>::clear()
 {
     // TODO
+    clearSubtree(root_);
+    root_ = nullptr;
 }
 
 
@@ -500,6 +603,13 @@ Node<Key, Value>*
 BinarySearchTree<Key, Value>::getSmallestNode() const
 {
     // TODO
+    Node<Key, Value>* curr = root_;
+    while (curr && curr->getLeft())
+    {
+      curr = curr->getLeft();
+    }
+
+    return curr; 
 }
 
 /**
@@ -545,8 +655,127 @@ template<typename Key, typename Value>
 bool BinarySearchTree<Key, Value>::isBalanced() const
 {
     // TODO
+    return balancedHeight(root_) >= 0;
 }
 
+//I added 
+template<class Key, class Value>
+Node<Key, Value>* BinarySearchTree<Key, Value>::successor(
+    Node<Key, Value>* current)
+{
+    return neighbor(current, true);
+}
+
+//i added
+template<class Key, class Value>
+Node<Key, Value>* BinarySearchTree<Key, Value>::neighbor(
+    Node<Key, Value>* current, bool next)
+{
+    if (current == nullptr)
+    {
+        return nullptr;
+    }
+
+    Node<Key, Value>* child;
+
+    if (next)
+    {
+        child = current->getRight();
+    }
+    else
+    {
+        child = current->getLeft();
+    }
+
+    if (child != nullptr)
+    {
+        current = child;
+
+        if (next)
+        {
+            while (current->getLeft() != nullptr)
+            {
+                current = current->getLeft();
+            }
+        }
+        else
+        {
+            while (current->getRight() != nullptr)
+            {
+                current = current->getRight();
+            }
+        }
+
+        return current;
+    }
+
+    Node<Key, Value>* parent = current->getParent();
+
+    while (parent != nullptr)
+    {
+        if (next && current == parent->getLeft())
+        {
+            return parent;
+        }
+
+        if (!next && current == parent->getRight())
+        {
+            return parent;
+        }
+
+        current = parent;
+        parent = parent->getParent();
+    }
+
+    return nullptr;
+}
+
+//i added
+template<class Key, class Value>
+void BinarySearchTree<Key, Value>::clearSubtree(
+    Node<Key, Value>* node)
+{
+    if (node == nullptr)
+    {
+        return;
+    }
+
+    clearSubtree(node->getLeft());
+    clearSubtree(node->getRight());
+
+    delete node;
+}
+
+//i added
+template<class Key, class Value>
+int BinarySearchTree<Key, Value>::balancedHeight(
+    Node<Key, Value>* node) const
+{
+    if (node == nullptr)
+    {
+        return 0;
+    }
+
+    int leftHeight = balancedHeight(node->getLeft());
+    int rightHeight = balancedHeight(node->getRight());
+
+    if (leftHeight == -1 || rightHeight == -1)
+    {
+        return -1;
+    }
+
+    if (std::abs(leftHeight - rightHeight) > 1)
+    {
+        return -1;
+    }
+
+    if (leftHeight > rightHeight)
+    {
+        return leftHeight + 1;
+    }
+
+    return rightHeight + 1;
+}
 
 
 template<typename Key, typename Value>
