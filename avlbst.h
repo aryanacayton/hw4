@@ -138,11 +138,9 @@ protected:
 
     // Add helper functions here
 
-    //nice
     void rotateLeft(AVLNode<Key, Value>* node);
     void rotateRight(AVLNode<Key, Value>* node);
-
-
+    void fix(AVLNode<Key, Value>* node, int diff, bool inserting);
 };
 
 /*
@@ -153,6 +151,50 @@ template<class Key, class Value>
 void AVLTree<Key, Value>::insert (const std::pair<const Key, Value> &new_item)
 {
     // TODO
+    AVLNode<Key, Value>* parent = nullptr; 
+
+    AVLNode<Key, Value>* curr = static_cast<AVLNode<Key, Value>*>(this->root_);
+
+    while (curr)
+    {
+      parent = curr;
+
+      if (new_item.first <curr->getKey()) 
+      {
+        curr = curr->getLeft();
+      }
+
+      else if (curr->getKey() < new_item.first)
+      {
+        curr = curr->getRight();
+      }
+
+      else
+      {
+        curr->setValue(new_item.second);
+        return;
+      }
+    }
+
+      AVLNode<Key, Value>* node = new AVLNode<Key, Value>(new_item.first, new_item.second, parent);
+
+      if (!parent)
+      {
+        this->root_ = node; 
+        return; 
+      }
+
+      if (node->getKey() < parent->getKey())
+      {
+        parent->setLeft(node);
+        fix(parent, -1, true);
+      }
+
+      else
+      {
+        parent->setRight(node);
+        fix(parent, 1, true);
+      }
 }
 
 /*
@@ -163,6 +205,63 @@ template<class Key, class Value>
 void AVLTree<Key, Value>:: remove(const Key& key)
 {
     // TODO
+    AVLNode<Key, Value>* node = static_cast<AVLNode<Key, Value>*>(this->internalFind(key));
+
+    if (!node)
+    {
+      return;
+    }
+
+    if (node->getLeft() && node->getRight())
+    {
+      nodeSwap(node, static_cast<AVLNode<Key, Value>*>(this->predecessor(node)));
+    }
+
+    AVLNode<Key, Value>* parent = node->getParent();
+
+    AVLNode<Key, Value>* child; 
+
+    if (node->getLeft() != nullptr)
+    {
+      child = node->getLeft();
+    }
+
+    else
+    {
+      child = node->getRight();
+    } 
+
+    int diff = 0; 
+
+    if (child)
+    {
+      child->setParent(parent);
+    }
+
+    if (!parent)
+    {
+      this->root_ = child;
+    }
+
+    else if (parent->getLeft() == node)
+    {
+      parent->setLeft(child);
+      diff = 1;
+    }
+
+    else 
+    {
+      parent->setRight(child);
+      diff = -1;
+    }
+
+    delete node;
+
+    if (parent)
+    {
+      fix(parent, diff, false);
+    }
+
 }
 
 template<class Key, class Value>
@@ -174,20 +273,228 @@ void AVLTree<Key, Value>::nodeSwap( AVLNode<Key,Value>* n1, AVLNode<Key,Value>* 
     n2->setBalance(tempB);
 }
 
-//my helperfunction - nice
+//my helper function
 template<class Key, class Value>
 void AVLTree<Key, Value>::rotateLeft(AVLNode<Key, Value>* node)
 {
-    AVLNode<Key, Value>* rightChild = node->getRight();
-    AVLNode<Key, Value>* temp = rightChild->getLeft();
+    AVLNode<Key, Value>* child = node->getRight();
+    AVLNode<Key, Value>* parent = node->getParent();
 
-    node->setRight(temp);
+    node->setRight(child->getLeft());
 
-    if (temp != nullptr)
+    if (node->getRight())
     {
-        temp->setParent(node);
+      node->getRight()->setParent(node);
+    }
+    
+    child->setParent(parent);
+
+    if (!parent)
+    {
+      this->root_ = child;
     }
 
+    else if (parent->getLeft() == node)
+    {
+      parent->setLeft(child);
+    }
+
+    else
+    {
+      parent->setRight(child);
+    }
+
+    child->setLeft(node);
+
+    node->setParent(child);
+
+    int a = node->getBalance();
+
+    int b = child->getBalance();
+
+    if (b > 0)
+    {
+    a = a - 1 - b;
+    }
+
+    else
+    {
+    a = a - 1;
+    }
+
+    if (a < 0)
+    {
+    b = b - 1 + a;
+    }
+
+    else
+    {
+    b = b - 1;
+    }
+
+    node->setBalance(a);
+
+    child->setBalance(b);
+}
+
+template<class Key, class Value>
+void AVLTree<Key, Value>::rotateRight(AVLNode<Key, Value>* node)
+{
+  AVLNode<Key, Value>* child = node->getLeft();
+
+  AVLNode<Key, Value>* parent = node->getParent();
+
+  node->setLeft(child->getRight());
+
+  if (node->getLeft())
+  {
+    node->getLeft()->setParent(node);
+  }
+
+  child->setParent(parent);
+
+  if(!parent)
+  {
+    this->root_ = child;
+  }
+
+  else if (parent->getLeft() == node)
+  {
+    parent->setLeft(child);
+  }
+
+  else
+  {
+    parent->setRight(child);
+  }
+
+  child->setRight(node);
+
+  node->setParent(child);
+
+  int a = node->getBalance();
+
+  int b = child->getBalance();
+
+  if (b < 0)
+  {
+    a = a + 1 - b;
+  }
+
+  else
+  { 
+    a = a + 1;
+  }
+
+  if (a > 0)
+  {
+    b = b + 1 + a;
+  }
+
+  else
+  {
+    b = b + 1;
+  }
+
+  node->setBalance(a);
+  
+  child->setBalance(b);
+}
+
+template<class Key, class Value>
+void AVLTree<Key, Value>::fix(AVLNode<Key, Value>* node, int diff, bool inserting)
+{
+  while (node)
+  {
+    node->updateBalance(diff);
+
+    int b = node->getBalance();
+
+    if (b == 2 || b == -2)
+    {
+      AVLNode<Key, Value>* child;
+
+      if (b == 2)
+      {
+        child = node->getRight();
+      }
+
+      else
+      {
+        child = node->getLeft();
+      } 
+
+      int old = child->getBalance();
+
+      if (b == 2)
+      {
+        if (old < 0)
+        {
+          rotateRight(child);
+        }
+
+        rotateLeft(node);
+      }
+
+      else
+      {
+        if (old >0)
+        {
+          rotateLeft(child);
+        }
+
+        rotateRight(node);
+      }
+
+      node = node->getParent();
+
+      if (inserting || old == 0)
+      {
+        return;
+      }
+    }
+
+    else if ((inserting && b == 0) || (!inserting && b != 0))
+    {
+      return;
+    }
+
+    AVLNode<Key, Value>* parent = node->getParent();
+
+    if (!parent)
+    {
+      return;
+    }
+
+    if (parent->getLeft() == node)
+    {
+
+    if (inserting)
+    {
+        diff = -1;
+    }
+
+    else
+    {
+        diff = 1;
+    }
+    }
+
+  else
+  {
+    if (inserting)
+    {
+        diff = 1;
+    }
+    else
+    {
+        diff = -1;
+    }
+  }
+
+    node = parent;
+
+  }
 }
 
 
